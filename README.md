@@ -123,7 +123,7 @@ The script:
 | Compute Unit | Speed | Output Quality |
 |--------------|-------|----------------|
 | `CPU_ONLY` | ~1.3s | ✅ Correct |
-| `CPU_AND_GPU` | ~0.3s | ❌ Wrong values |
+| `CPU_AND_GPU` | ~0.3s | ❌ NaN/Wrong values |
 | `CPU_AND_NE` | 10+ min | ✅ Correct but unusable |
 
 **Workaround:** Use `.cpuOnly` on macOS Tahoe:
@@ -133,17 +133,51 @@ let config = MLModelConfiguration()
 config.computeUnits = .cpuOnly  // Required on macOS Tahoe
 ```
 
-### Investigation
+### Root Cause Analysis
 
-The GPU produces output with **100x less variance** than CPU:
+We traced the bug to its exact source:
+
+**Bug:** CoreML GPU produces NaN values when running multi-head attention with bias added before softmax, at batch sizes ≥ 3.
+
+**Minimal trigger pattern:**
+```python
+attn = (Q * scale) @ K.T      # Attention scores
+attn = attn + bias            # <-- THIS TRIGGERS THE BUG
+attn = softmax(attn)          # NaN appears here on GPU
+out = attn @ V
 ```
-CPU: range=[-46.9, 26.1], std=10.13
-GPU: range=[-4.5, -2.6], std=0.11  ← Wrong!
+
+**Conditions:**
+- Non-zero bias values (zeros don't trigger it)
+- Batch size ≥ 3 (for BiRefNet's seq=144, dim=192)
+- GPU compute unit (CPU and Neural Engine work correctly)
+
+**Affected models:**
+- BiRefNet (Swin Transformer with relative position bias)
+- Swin Transformer
+- Any vision transformer with attention bias
+
+### Reproduction Scripts
+
+- `COREML_GPU_BUG_MINIMAL_REPRO.py` - Minimal ~100 line reproduction
+- `find_exact_threshold.py` - Find batch size thresholds for different dims
+- `trace_attention_bug.py` - Step-by-step attention component tracing
+
+Run the minimal repro:
+```bash
+python COREML_GPU_BUG_MINIMAL_REPRO.py
 ```
 
-All individual ops (conv, attention, resample, etc.) work correctly on GPU. The bug only manifests in very large models (19K+ ops). See `test_individual_ops.py` and `test_cpu_vs_gpu.py` for reproduction scripts.
+### Technical Details
 
-This appears to be a CoreML regression in macOS Tahoe.
+The bug appears to be in CoreML's Metal GPU kernel for the fused attention+softmax operation. When bias is added before softmax with batch > threshold:
+
+1. Most values compute correctly
+2. ~0.03% of values become NaN
+3. NaN propagates through subsequent layers
+4. Eventually output becomes 100% NaN or collapsed variance
+
+Individual ops work fine - the bug only manifests in the fused attention pattern.
 
 ## Troubleshooting
 
