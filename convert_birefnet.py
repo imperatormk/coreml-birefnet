@@ -386,6 +386,12 @@ def convert_birefnet(output_path: str, input_size: int = 512):
     print("✅ torch.jit.trace succeeded")
 
     print("Converting to CoreML...")
+    # WORKAROUND: Remove fuse_transpose_matmul pass to avoid GPU NaN bug on macOS Tahoe
+    # See COREML_GPU_BUG_ROOT_CAUSE.py for details
+    pipeline = ct.PassPipeline.DEFAULT
+    pipeline.remove_passes(['common::fuse_transpose_matmul'])
+    print("  Using fixed pass pipeline (removed fuse_transpose_matmul to avoid GPU bug)")
+
     mlmodel = ct.convert(
         traced,
         inputs=[ct.TensorType(name="image", shape=(1, 3, input_size, input_size))],
@@ -393,6 +399,7 @@ def convert_birefnet(output_path: str, input_size: int = 512):
         minimum_deployment_target=ct.target.iOS18,
         compute_units=ct.ComputeUnit.CPU_AND_GPU,
         compute_precision=ct.precision.FLOAT32,  # Force FP32 for debugging
+        pass_pipeline=pipeline,  # Use fixed pipeline
     )
 
     print(f"Saving to {output_path}...")
@@ -434,11 +441,16 @@ def load_weights_and_convert(weights_path: str, output_path: str, input_size: in
         traced = torch.jit.trace(model, x, strict=False)
 
     print("Converting to CoreML...")
+    # WORKAROUND: Remove fuse_transpose_matmul pass to avoid GPU NaN bug on macOS Tahoe
+    pipeline = ct.PassPipeline.DEFAULT
+    pipeline.remove_passes(['common::fuse_transpose_matmul'])
+
     mlmodel = ct.convert(
         traced,
         inputs=[ct.TensorType(name="image", shape=(1, 3, input_size, input_size))],
         minimum_deployment_target=ct.target.iOS16,
         compute_units=ct.ComputeUnit.CPU_AND_GPU,
+        pass_pipeline=pipeline,
     )
 
     print(f"Saving to {output_path}...")

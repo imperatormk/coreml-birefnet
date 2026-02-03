@@ -30,7 +30,7 @@ class BiRefNetProcessor {
         // Skip bundle - it has incomplete model. Always compile from mlpackage.
         // Try loading from mlpackage in parent directory
         let paths = [
-            "/Users/zimski/projects/oss/coreml-deform-conv/BiRefNet_gpu.mlpackage"
+            "/Users/zimski/projects/oss/coreml-deform-conv/BiRefNet_GPU_Fixed.mlpackage"
         ]
 
         for path in paths {
@@ -40,11 +40,18 @@ class BiRefNetProcessor {
                 log("  File exists, compiling...")
                 do {
                     let config = MLModelConfiguration()
-                    config.computeUnits = .cpuOnly  // GPU broken on macOS Tahoe (CoreML bug), NE is 500x slower. CPU is the only option.
+                    config.computeUnits = .cpuAndGPU  // GPU now works! Fixed by removing fuse_transpose_matmul pass
                     let compiledURL = try MLModel.compileModel(at: url)
                     log("  Compiled to: \(compiledURL.path)")
                     model = try MLModel(contentsOf: compiledURL, configuration: config)
                     log("✓ Loaded model from: \(path)")
+
+                    // Warmup run to trigger GPU shader compilation
+                    log("  Running warmup inference...")
+                    let warmupArray = try MLMultiArray(shape: [1, 3, 512, 512], dataType: .float32)
+                    let warmupInput = BiRefNetInput(image: warmupArray)
+                    let _ = try model?.prediction(from: warmupInput)
+                    log("  Warmup complete")
                     logModelInfo()
                     return
                 } catch {
