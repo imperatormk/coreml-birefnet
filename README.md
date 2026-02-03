@@ -12,23 +12,12 @@ This enables running models like **BiRefNet** on Apple devices that use deformab
 - ✅ iOS 16+ / macOS 13+ compatible
 - ✅ Swift Package Manager support
 
-## Installation
+## Setup
 
-### Swift Package Manager
+This project includes a custom CoreML layer implementation at `Sources/DeformConv2DLayer.swift`. To use the deformable convolution layer in your own iOS/macOS app:
 
-Add to your `Package.swift`:
-
-```swift
-dependencies: [
-    .package(url: "https://github.com/mpsops/coreml-deform-conv.git", from: "0.1.0")
-]
-```
-
-Or in Xcode: File → Add Package Dependencies → enter the URL.
-
-### Manual
-
-Copy `Sources/DeformConv2DLayer.swift` into your Xcode project.
+1. Copy `Sources/DeformConv2DLayer.swift` into your Xcode project
+2. Follow the usage instructions below
 
 ## Usage
 
