@@ -137,20 +137,45 @@ config.computeUnits = .cpuOnly  // Required on macOS Tahoe
 
 We traced the bug to its exact source:
 
-**Bug:** CoreML GPU produces NaN values when running multi-head attention with bias added before softmax, at batch sizes ≥ 3.
+**ROOT CAUSE:** The CoreML optimization pass `common::fuse_transpose_matmul` triggers a GPU bug.
 
-**Minimal trigger pattern:**
+This pass fuses `transpose(K) -> matmul(Q, K_T)` into `matmul(Q, K, transpose_y=True)`. The fused matmul operation, when followed by `add + softmax` in the attention pattern, causes NaN values on GPU.
+
+**Bug trigger pattern:**
 ```python
-attn = (Q * scale) @ K.T      # Attention scores
-attn = attn + bias            # <-- THIS TRIGGERS THE BUG
-attn = softmax(attn)          # NaN appears here on GPU
+attn = (Q * scale) @ K.T      # fuse_transpose_matmul converts this to matmul(..., transpose_y=True)
+attn = attn + bias            # Combined with this add...
+attn = softmax(attn)          # ...causes NaN on GPU
 out = attn @ V
 ```
 
 **Conditions:**
-- Non-zero bias values (zeros don't trigger it)
-- Batch size ≥ 3 (for BiRefNet's seq=144, dim=192)
+- `fuse_transpose_matmul` optimization pass is enabled (default)
+- Non-zero bias values (zeros get optimized away)
+- Batch size above threshold (varies by dimensions)
 - GPU compute unit (CPU and Neural Engine work correctly)
+
+### GPU Workaround (Recommended)
+
+Skip the problematic optimization pass during conversion to keep GPU acceleration:
+
+```python
+import coremltools as ct
+
+# Create pipeline without the buggy pass
+pipeline = ct.PassPipeline.DEFAULT
+pipeline.remove_passes(['common::fuse_transpose_matmul'])
+
+# Convert with the fixed pipeline
+mlmodel = ct.convert(
+    model,
+    inputs=[ct.TensorType(...)],
+    compute_precision=ct.precision.FLOAT32,
+    pass_pipeline=pipeline,  # <-- Use the fixed pipeline
+)
+```
+
+This keeps GPU acceleration working while avoiding the buggy kernel path.
 
 **Affected models:**
 - BiRefNet (Swin Transformer with relative position bias)
@@ -159,25 +184,27 @@ out = attn @ V
 
 ### Reproduction Scripts
 
+- `COREML_GPU_BUG_ROOT_CAUSE.py` - Root cause verification with workaround
 - `COREML_GPU_BUG_MINIMAL_REPRO.py` - Minimal ~100 line reproduction
+- `bisect_passes.py` - Pass bisection that found the culprit
 - `find_exact_threshold.py` - Find batch size thresholds for different dims
-- `trace_attention_bug.py` - Step-by-step attention component tracing
 
-Run the minimal repro:
+Run the root cause verification:
 ```bash
-python COREML_GPU_BUG_MINIMAL_REPRO.py
+python COREML_GPU_BUG_ROOT_CAUSE.py
 ```
 
 ### Technical Details
 
-The bug appears to be in CoreML's Metal GPU kernel for the fused attention+softmax operation. When bias is added before softmax with batch > threshold:
+The bug is in CoreML's Metal GPU kernel for the fused matmul operation with `transpose_y=True`. When this fused matmul is followed by add + softmax with batch size above a threshold:
 
-1. Most values compute correctly
-2. ~0.03% of values become NaN
-3. NaN propagates through subsequent layers
-4. Eventually output becomes 100% NaN or collapsed variance
+1. The `fuse_transpose_matmul` pass creates `matmul(Q, K, transpose_y=True)`
+2. GPU kernel for this fused op has numerical issues at larger batch sizes
+3. ~0.03% of attention values become NaN
+4. NaN propagates through subsequent layers
+5. Eventually output becomes 100% NaN or collapsed variance
 
-Individual ops work fine - the bug only manifests in the fused attention pattern.
+Without the pass, separate `transpose` + `matmul` ops use different GPU kernels that work correctly.
 
 ## Troubleshooting
 
