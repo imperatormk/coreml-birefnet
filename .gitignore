@@ -1,2 +1,28 @@
 .build/
 .swiftpm/
+
+# Python
+__pycache__/
+*.pyc
+venv*/
+.venv/
+
+# CoreML models (too large for git)
+*.mlpackage/
+*.mlmodelc/
+
+# Debug outputs
+comparison.png
+coreml_output.png
+pytorch_output.png
+
+# Test/debug scripts
+debug_*.py
+
+# Xcode
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Backup files
+*.bak/

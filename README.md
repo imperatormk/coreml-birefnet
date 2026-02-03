@@ -98,19 +98,52 @@ The implementation:
 
 ## Converting BiRefNet
 
-```python
+The conversion script automatically downloads BiRefNet from HuggingFace:
+
+```bash
 # Install dependencies
-pip install coremltools torch torchvision
+pip install coremltools torch safetensors transformers
 
-# Clone BiRefNet
-git clone https://github.com/ZhengPeng7/BiRefNet.git
-cd BiRefNet
+# First, download BiRefNet to HuggingFace cache
+python -c "from huggingface_hub import snapshot_download; snapshot_download('ZhengPeng7/BiRefNet')"
 
-# Convert (after downloading weights)
-python /path/to/convert_birefnet.py \
-    --model-path weights/BiRefNet-general-epoch_244.pth \
-    --output BiRefNet.mlpackage
+# Convert to CoreML (uses HF cache automatically)
+python convert_birefnet.py --output BiRefNet.mlpackage
 ```
+
+The script:
+1. Loads BiRefNet from `~/.cache/huggingface/hub/models--ZhengPeng7--BiRefNet/`
+2. Decomposes DeformConv2D ops into standard CoreML ops (grid_sample)
+3. Exports as `.mlpackage` with FP32 precision
+
+## ⚠️ macOS Tahoe GPU Bug
+
+**On macOS Tahoe (26.x), there is a CoreML GPU bug that causes BiRefNet to produce incorrect output.**
+
+| Compute Unit | Speed | Output Quality |
+|--------------|-------|----------------|
+| `CPU_ONLY` | ~1.3s | ✅ Correct |
+| `CPU_AND_GPU` | ~0.3s | ❌ Wrong values |
+| `CPU_AND_NE` | 10+ min | ✅ Correct but unusable |
+
+**Workaround:** Use `.cpuOnly` on macOS Tahoe:
+
+```swift
+let config = MLModelConfiguration()
+config.computeUnits = .cpuOnly  // Required on macOS Tahoe
+```
+
+### Investigation
+
+The GPU produces output with **100x less variance** than CPU:
+```
+CPU: range=[-46.9, 26.1], std=10.13
+GPU: range=[-4.5, -2.6], std=0.11  ← Wrong!
+```
+
+All individual ops (conv, attention, resample, etc.) work correctly on GPU. The bug only manifests in very large models (19K+ ops). See `test_individual_ops.py` and `test_cpu_vs_gpu.py` for reproduction scripts.
+
+This appears to be a CoreML regression in macOS Tahoe.
 
 ## Troubleshooting
 
@@ -119,6 +152,9 @@ Make sure to call `DeformConv2DLayer.register()` before loading the model.
 
 ### Slow inference
 Use `.cpuAndGPU` not `.all` for compute units. The ANE causes issues with custom layers.
+
+### Wrong output on macOS Tahoe
+Use `.cpuOnly` - see GPU bug section above.
 
 ### Conversion fails
 The PyTorch model must use `torchvision.ops.deform_conv2d` or `torchvision.ops.DeformConv2d`. Custom implementations may need adapter code.
