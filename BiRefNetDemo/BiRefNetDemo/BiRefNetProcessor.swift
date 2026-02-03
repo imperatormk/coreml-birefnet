@@ -40,7 +40,7 @@ class BiRefNetProcessor {
                 log("  File exists, compiling...")
                 do {
                     let config = MLModelConfiguration()
-                    config.computeUnits = .cpuAndGPU  // GPU now works! Fixed by removing fuse_transpose_matmul pass
+                    config.computeUnits = .all  // CPU + GPU + Neural Engine
                     let compiledURL = try MLModel.compileModel(at: url)
                     log("  Compiled to: \(compiledURL.path)")
                     model = try MLModel(contentsOf: compiledURL, configuration: config)
