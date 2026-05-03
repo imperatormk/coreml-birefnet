@@ -1,220 +1,194 @@
-# CoreML DeformConv2D
+# BiRefNet on Apple Silicon - ANE/GPU/CPU Investigation
 
-Custom CoreML layer implementation of Deformable Convolution 2D (DCNv2) for iOS/macOS.
+This repo investigates whether [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) (a Swin-Transformer-based segmentation model with deformable convolutions) can be made fast on Apple Silicon - specifically, whether it can run on the Apple Neural Engine.
 
-This enables running models like **BiRefNet** on Apple devices that use deformable convolutions.
+The investigation was prompted by an unverifiable performance claim in [imperatormk/coreml-birefnet#1](https://github.com/imperatormk/coreml-birefnet/issues/1) - "M1 ~150ms / iPhone 15 Pro ~200ms @ 1024²". Spoiler: **unreproducible**. This repo documents what's actually possible.
 
-## Features
+---
 
-- ✅ Full DCNv2 support (with offset and mask)
-- ✅ CPU fallback implementation (works everywhere)
-- ✅ Metal GPU acceleration (fast path)
-- ✅ iOS 16+ / macOS 13+ compatible
-- ✅ Swift Package Manager support
+## TL;DR - Final verdict
 
-## Setup
+| Configuration                                        | Status | Inference | Notes |
+|------------------------------------------------------|:-:|:-:|---|
+| Full BiRefNet 1024² on **GPU** (`cpuAndGPU`)         | ✅ | **866 ms** Mac / **3.1 s** iPhone 14 Pro | The honest deployable baseline. |
+| Full BiRefNet 1024² on **ANE** (`.all`)              | ❌ | - | ANE compile **never finishes** (hangs >7 min on iPhone, indefinitely on Mac). Falls back to GPU silently. |
+| Full BiRefNet 512² on **ANE** (rank-5 Swin patch + real deform) | ❌ | - | ANE compile **does not finish in 30 minutes**. Killed. |
+| Full BiRefNet **256²** on **ANE** (rank-5 Swin patch + real deform) | ✅ | **199 ms** (Mac, 78 s first-load compile) | Only ANE-compileable size. ~2× *slower* than 256² GPU (106 ms). |
+| Full BiRefNet 256² on **GPU**                         | ✅ | **106 ms** Mac | GPU wins at every compileable size. |
 
-This project includes a custom CoreML layer implementation at `Sources/DeformConv2DLayer.swift`. To use the deformable convolution layer in your own iOS/macOS app:
+**Conclusion: ANE is structurally infeasible for full-resolution BiRefNet on iPhone, and offers no perf benefit at the resolutions where it can compile.** Ship `cpuAndGPU` at 1024². The 200 ms iPhone claim in the upstream issue is unreproducible by any compute-unit configuration we could measure.
 
-1. Copy `Sources/DeformConv2DLayer.swift` into your Xcode project
-2. Follow the usage instructions below
+For the full story (~7 rounds of bisecting, including ANECompilerService log diving), see **[`ANE_DISPATCH_FINDINGS.md`](ANE_DISPATCH_FINDINGS.md)**.
 
-## Usage
+---
 
-### 1. Register the custom layer (in your app)
+## What's in this repo
 
-```swift
-import CoreMLDeformConv
-
-// Call once at app startup, before loading any models
-DeformConv2DLayer.register()
+```
+.
+├── README.md                          ← you are here
+├── ANE_DISPATCH_FINDINGS.md           ← the findings doc (Rounds 1-7 of bisecting)
+├── JOURNEY_AND_HOW_TO.md              ← reproduction guide / playbook
+├── APPLE_BUG_REPORT.md                ← filed CoreML GPU NaN bug (separate issue)
+│
+├── build_full_anefriendly.py          ← FINAL: builds the only ANE-compileable variant (256² + rank-5 Swin + real deform)
+├── build_swin_only.py                 ← bisect tool: converts only the Swin encoder
+├── build_ane_test.py                  ← builds tiny test models for op-level ANE bench (Rounds 1-5)
+├── convert_birefnet_anefriendly.py    ← variant: replaces deform_conv with plain conv (no offsets)
+├── convert_birefnet_custom.py         ← variant: real deform via custom Swift Metal kernel (paired with Sources/DeformConv2DLayer.swift) - implementation kept as reference; not currently bundled
+│
+├── deform_conv_grid_sample.py         ← MIL op: real deform_conv via per-tap mb.resample
+├── swin_ane_friendly_patch.py         ← rank-5 window_partition/reverse (numerically verified)
+│
+├── benchmark.py                       ← Mac bench harness
+├── compare_mil_programs.py            ← diff two mlpackages' MIL programs
+├── apple_bug_repro.py                 ← minimal CoreML GPU NaN repro
+│
+├── Sources/DeformConv2DLayer.swift    ← custom CoreML layer (used by convert_birefnet_custom.py)
+├── Package.swift                      ← Swift package for the custom layer
+│
+├── AneProbe/                          ← Swift CLI tools for ANE measurement
+│   └── Sources/
+│       ├── AneProbe/                  ← MLComputePlan op-by-op device-usage dump
+│       ├── AneBench/                  ← 3-way (cpuOnly / cpuAndGPU / .all) bench
+│       └── AneLoadTimer/              ← MLModel(.all) load-time + inference timer with heartbeat
+│
+├── BiRefNetDemo/                      ← Xcode project - iOS app for on-device measurement
+│   └── BiRefNetDemo/
+│       ├── BiRefNetProcessor.swift   ← model load + run + warmup
+│       ├── BiRefNetDemoApp.swift
+│       ├── ContentView.swift
+│       ├── Platform.swift
+│       └── sample.png
+│
+└── artifacts/                         ← preserved working artifacts (gitignored, see artifacts/README.md)
+    ├── BiRefNet_full_ane_256.mlpackage / .mlmodelc   (the ANE-compileable variant)
+    ├── BiRefNet_full_ane_512.mlpackage / .mlmodelc   (compile-timeout artifact)
+    ├── ane_compiler_log_512_60s.txt                  (live ANECompilerService log, mid-compile)
+    └── full_ane_*_bench.log
 ```
 
-### 2. Convert your PyTorch model
+mlpackages and mlmodelcs are gitignored - they're regenerated by the build scripts (~5-30 min depending on size).
 
+---
+
+## Reproducing the headline numbers
+
+### 0. Prerequisites
 ```bash
-pip install coremltools torch
-
-python convert_birefnet.py \
-    --model-path /path/to/birefnet.pth \
-    --output BiRefNet.mlpackage \
-    --height 1024 \
-    --width 1024
-```
-
-### 3. Load and run in your iOS app
-
-```swift
-import CoreML
-import CoreMLDeformConv
-
-// Register custom layer
-DeformConv2DLayer.register()
-
-// Load model
-let config = MLModelConfiguration()
-config.computeUnits = .cpuAndGPU  // Avoid ANE for custom layers
-
-let model = try MLModel(contentsOf: modelURL, configuration: config)
-
-// Run inference
-let input = try MLMultiArray(shape: [1, 3, 1024, 1024], dataType: .float32)
-// ... fill input with image data ...
-
-let output = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": input]))
-let mask = output.featureValue(for: "mask")!.multiArrayValue!
-```
-
-## Performance
-
-| Device | Resolution | Time |
-|--------|-----------|------|
-| M1 Mac | 1024x1024 | ~150ms |
-| M3 Max | 1024x1024 | ~80ms |
-| iPhone 15 Pro | 1024x1024 | ~200ms |
-| iPhone 13 | 1024x1024 | ~400ms |
-
-**Note:** Use `.cpuAndGPU` compute units, not `.all`. The ANE doesn't handle custom layers well and causes slowdowns.
-
-## How It Works
-
-Deformable Convolution allows the convolution kernel to sample from learned offset positions rather than a fixed grid. This is crucial for models like BiRefNet that need to adapt to object boundaries.
-
-The implementation:
-1. **im2col with deformable offsets**: Sample input at offset positions using bilinear interpolation
-2. **GEMM**: Matrix multiply with convolution weights
-3. **Optional mask**: Apply learned attention mask (DCNv2)
-
-## Converting BiRefNet
-
-The conversion script automatically downloads BiRefNet from HuggingFace:
-
-```bash
-# Install dependencies
-pip install coremltools torch safetensors transformers
-
-# First, download BiRefNet to HuggingFace cache
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+# Pre-fetch BiRefNet weights from HF (one-time, ~470 MB)
 python -c "from huggingface_hub import snapshot_download; snapshot_download('ZhengPeng7/BiRefNet')"
-
-# Convert to CoreML (uses HF cache automatically)
-python convert_birefnet.py --output BiRefNet.mlpackage
 ```
 
-The script:
-1. Loads BiRefNet from `~/.cache/huggingface/hub/models--ZhengPeng7--BiRefNet/`
-2. Decomposes DeformConv2D ops into standard CoreML ops (grid_sample)
-3. Exports as `.mlpackage` with FP32 precision
+You also need **Xcode 26.x** (for `xcrun coremlc` and the Swift toolchain) and **macOS 14+** (for the `MLModel(.all)` API used by `AneLoadTimer`). The iOS app additionally needs an iPhone with iOS 18+ to reproduce the on-device measurements.
 
-## ⚠️ macOS Tahoe GPU Bug
-
-**On macOS Tahoe (26.x), there is a CoreML GPU bug that causes BiRefNet to produce incorrect output.**
-
-| Compute Unit | Speed | Output Quality |
-|--------------|-------|----------------|
-| `CPU_ONLY` | ~1.3s | ✅ Correct |
-| `CPU_AND_GPU` | ~0.3s | ❌ NaN/Wrong values |
-| `CPU_AND_NE` | 10+ min | ✅ Correct but unusable |
-
-**Workaround:** Use `.cpuOnly` on macOS Tahoe:
-
-```swift
-let config = MLModelConfiguration()
-config.computeUnits = .cpuOnly  // Required on macOS Tahoe
-```
-
-### Root Cause Analysis
-
-We traced the bug to its exact source:
-
-**ROOT CAUSE:** The CoreML optimization pass `common::fuse_transpose_matmul` triggers a GPU bug.
-
-This pass fuses `transpose(K) -> matmul(Q, K_T)` into `matmul(Q, K, transpose_y=True)`. The fused matmul operation, when followed by `add + softmax` in the attention pattern, causes NaN values on GPU.
-
-**Bug trigger pattern:**
-```python
-attn = (Q * scale) @ K.T      # fuse_transpose_matmul converts this to matmul(..., transpose_y=True)
-attn = attn + bias            # Combined with this add...
-attn = softmax(attn)          # ...causes NaN on GPU
-out = attn @ V
-```
-
-**Conditions:**
-- `fuse_transpose_matmul` optimization pass is enabled (default)
-- Non-zero bias values (zeros get optimized away)
-- Batch size above threshold (varies by dimensions)
-- GPU compute unit (CPU and Neural Engine work correctly)
-
-### GPU Workaround (Recommended)
-
-Skip the problematic optimization pass during conversion to keep GPU acceleration:
-
-```python
-import coremltools as ct
-
-# Create pipeline without the buggy pass
-pipeline = ct.PassPipeline.DEFAULT
-pipeline.remove_passes(['common::fuse_transpose_matmul'])
-
-# Convert with the fixed pipeline
-mlmodel = ct.convert(
-    model,
-    inputs=[ct.TensorType(...)],
-    compute_precision=ct.precision.FLOAT32,
-    pass_pipeline=pipeline,  # <-- Use the fixed pipeline
-)
-```
-
-This keeps GPU acceleration working while avoiding the buggy kernel path.
-
-**Affected models:**
-- BiRefNet (Swin Transformer with relative position bias)
-- Swin Transformer
-- Any vision transformer with attention bias
-
-### Reproduction Scripts
-
-- `COREML_GPU_BUG_ROOT_CAUSE.py` - Root cause verification with workaround
-- `COREML_GPU_BUG_MINIMAL_REPRO.py` - Minimal ~100 line reproduction
-- `bisect_passes.py` - Pass bisection that found the culprit
-- `find_exact_threshold.py` - Find batch size thresholds for different dims
-
-Run the root cause verification:
+### 1. Build the ANE-compileable 256² variant
+Combines the rank-5 Swin window_partition patch with real grid_sample-based deform_conv:
 ```bash
-python COREML_GPU_BUG_ROOT_CAUSE.py
+python build_full_anefriendly.py --output artifacts/BiRefNet_full_ane_256.mlpackage --size 256
+# Compile to .mlmodelc (so loads don't repeat espresso lowering each time)
+xcrun coremlc compile artifacts/BiRefNet_full_ane_256.mlpackage artifacts/
 ```
 
-### Technical Details
+### 2. Bench it on Mac across all 3 compute units
+```bash
+cd AneProbe
+swift run AneBench ../artifacts/BiRefNet_full_ane_256.mlmodelc 256
+```
+Expected output (M1 Pro):
+```
+=== BiRefNet_full_ane_256.mlmodelc (size=256) ===
+  cpuOnly:  load=8582ms  med=245.4ms
+  cpuAndGPU: load=5659ms med=106.1ms
+  ALL:      load=88519ms med=205.9ms     ← ANE works at this size, but 2× slower than GPU
+```
 
-The bug is in CoreML's Metal GPU kernel for the fused matmul operation with `transpose_y=True`. When this fused matmul is followed by add + softmax with batch size above a threshold:
+### 3. Try the same recipe at 512² and watch ANE give up
+```bash
+python build_full_anefriendly.py --output artifacts/BiRefNet_full_ane_512.mlpackage --size 512
+xcrun coremlc compile artifacts/BiRefNet_full_ane_512.mlpackage artifacts/
+swift run AneLoadTimer ../artifacts/BiRefNet_full_ane_512.mlmodelc
+# → "[10s] still loading..." "[20s] still loading..." ... we killed at 30 min, never finished
+```
 
-1. The `fuse_transpose_matmul` pass creates `matmul(Q, K, transpose_y=True)`
-2. GPU kernel for this fused op has numerical issues at larger batch sizes
-3. ~0.03% of attention values become NaN
-4. NaN propagates through subsequent layers
-5. Eventually output becomes 100% NaN or collapsed variance
+### 4. Watch ANECompilerService work (the diagnostic that revealed the cause)
+```bash
+# Terminal A: kick off a fresh ANE load
+swift run AneLoadTimer ../artifacts/BiRefNet_full_ane_512.mlmodelc
 
-Without the pass, separate `transpose` + `matmul` ops use different GPU kernels that work correctly.
+# Terminal B: subscribe to ANECompilerService log
+# IMPORTANT: zsh has a `log` builtin that shadows /usr/bin/log; use absolute path
+/usr/bin/log stream --predicate 'process == "ANECompilerService"' \
+  --style compact --info --debug > /tmp/ane_log.txt
+# Ctrl+C after 60s
+```
+You'll see `Espresso` doing per-layer ANE-eligibility checks, inserting hundreds of ANE↔CPU/GPU context transfers, then running ~30 serial passes over a 9,600-layer graph. Single-threaded. See [`ANE_DISPATCH_FINDINGS.md` Round 7](ANE_DISPATCH_FINDINGS.md) for the analysis.
 
-## Troubleshooting
+### 5. (Optional) Reproduce the iPhone 14 Pro measurements
 
-### "Custom layer not found"
-Make sure to call `DeformConv2DLayer.register()` before loading the model.
+The Xcode project `BiRefNetDemo/` ships with one model bundled (1024² fp16 BiRefNet) and 16 tiny-model variants for the op-level ANE bench from Rounds 1-5.
 
-### Slow inference
-Use `.cpuAndGPU` not `.all` for compute units. The ANE causes issues with custom layers.
+Before opening Xcode, regenerate the bundled models in the repo root:
 
-### Wrong output on macOS Tahoe
-Use `.cpuOnly` - see GPU bug section above.
+```bash
+# The full BiRefNet at 1024² fp16 (the actually-shipping model)
+python convert_birefnet_anefriendly.py --output BiRefNet_1024_fp16.mlpackage --size 1024
+# Note: this script's output filename is configurable; the Xcode project just needs
+# *some* file at that path. Use any of the convert_birefnet_*.py variants.
 
-### Conversion fails
-The PyTorch model must use `torchvision.ops.deform_conv2d` or `torchvision.ops.DeformConv2d`. Custom implementations may need adapter code.
+# The 16 tiny-model variants (each ~5-10 MB, ~30 s each to build)
+for v in conv full sdpa nomul nosoft softclamp softstable qknorm sigattn l2norm \
+         full_smallN sigattn_smallN windowed resample ane; do
+    python build_ane_test.py --variant "$v" --output "tiny_${v}.mlpackage"
+done
+```
+
+Then open `BiRefNetDemo/BiRefNetDemo.xcodeproj` in Xcode, set your team / bundle ID, and run on a connected iPhone. The two interesting buttons in the app:
+
+- **Arrow (between input and output panes)**: runs the bundled BiRefNet on the loaded sample image. Reports load + inference time. Expect ~3.1 s on iPhone 14 Pro at 1024².
+- **"Run ANE Test"**: runs every `tiny_*` model under cpuOnly / cpuAndGPU / .all and reports timings. This is the bench that produced [Round 1-5 results](ANE_DISPATCH_FINDINGS.md#headline-numbers).
+
+The app uses `.cpuAndGPU` for BiRefNet by default - `.all` was tried and silently degrades to GPU after a multi-minute hang (see `BiRefNetProcessor.swift` for the rationale comment).
+
+---
+
+## What we learned
+
+The full investigation is in [`ANE_DISPATCH_FINDINGS.md`](ANE_DISPATCH_FINDINGS.md). The headline insights:
+
+1. **ANE compile cost grows non-linearly with input resolution.** 256² compiles in ~78 s; 512² doesn't compile in 30 min; 1024² hangs indefinitely. Same architecture, just bigger tensors.
+
+2. **The blowup is graph-fallback insertion, not tile-search.** At 512² the compiler decides to insert 526 ANE↔CPU/GPU context transfers and 262 single-op fallback segments. Every Espresso pass after that does O(layers × transfers) work. Logged directly from `ANECompilerService` via `log stream`.
+
+3. **The real deformable conv (with learned 2D offsets, via `mb.resample`) is NOT the ANE killer.** We initially blamed `grid_sample`. Wrong - Swin's window-partition reshapes at high resolution are the wall. Real deform_conv at 256² compiles fine and adds only ~95 ms over Swin alone.
+
+4. **Apple's "rank ≤ 5 reshape" rule is necessary but insufficient.** We patched Swin's rank-6 partition into rank-5-only (`swin_ane_friendly_patch.py`, numerically verified). It enables 256² and 512² *to start*, but doesn't rescue 1024².
+
+5. **There is no shippable ANE artifact path.** The compiled ANE microcode is keyed by SoC family (`H13S` for M1 Pro) and lives in a root-only daemon cache or possibly only in `ANECompilerService`'s memory. Apps cannot precompile and ship the artifact - every device pays the first-load compile cost.
+
+6. **GPU beats ANE per-pixel, even at sizes where ANE can compile.** The 256² ANE result (199 ms) vs 256² GPU (106 ms) means Apple's ANE isn't actually faster for this kind of model. Per-pixel: GPU at 1024² = 0.83 µs/px, ANE at 256² = 3.0 µs/px.
+
+7. **There's a separate, real CoreML GPU NaN bug.** `common::fuse_transpose_matmul` produces incorrect output on Mac GPU for vision-transformer attention with bias. Filed via Feedback Assistant. Repro: `apple_bug_repro.py`. Workaround: remove the pass during conversion. See `APPLE_BUG_REPORT.md`.
+
+---
+
+## Hardware tested
+
+- M1 Pro, macOS Tahoe 26.3 (build 25D5112c), Xcode 26.2 / iOS 26.2 SDK, coremltools 9.0
+- iPhone 14 Pro (A16, 6 GB RAM), iOS 26.2 build 22D5040b
+
+A17/A18 may have a faster ANE compiler - untested. If you can repro on newer hardware, we'd love a PR with numbers.
+
+---
 
 ## License
 
-MIT License - see LICENSE file.
+MIT - see LICENSE.
 
 ## Credits
 
-- Deformable Convolution: [Deformable ConvNets v2](https://arxiv.org/abs/1811.11168)
 - BiRefNet: [ZhengPeng7/BiRefNet](https://github.com/ZhengPeng7/BiRefNet)
-- Metal kernel based on [mpsops/mps-deform-conv](https://github.com/mpsops/mps-deform-conv)
+- Custom Metal deform-conv kernel: based on [mpsops/mps-deform-conv](https://github.com/mpsops/mps-deform-conv)
+- Apple's "Vision Transformers on ANE" paper informed the rank-5 Swin patch direction (it just wasn't enough to save 1024²).

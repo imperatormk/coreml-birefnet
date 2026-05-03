@@ -1,0 +1,8 @@
+# Python dependencies for the BiRefNet ANE/GPU investigation scripts.
+# Tested versions in parens; newer should work but coremltools < 9.0 lacks iOS18 target.
+
+coremltools>=9.0           # tested 9.0 - earlier versions miss minimum_deployment_target=iOS18
+torch>=2.4                 # tested 2.5 - needed for torch.jit.trace + torchvision.ops.deform_conv2d
+huggingface_hub>=0.24      # for snapshot_download("ZhengPeng7/BiRefNet")
+safetensors>=0.4           # to load BiRefNet weights
+numpy>=1.24                # used by deform_conv_grid_sample.py for base-grid construction

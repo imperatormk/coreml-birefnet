@@ -11,14 +11,50 @@
 		A1000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000004 /* ContentView.swift */; };
 		A1000005 /* BiRefNetProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000006 /* BiRefNetProcessor.swift */; };
 		A1000007 /* BiRefNet_deform.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000008 /* BiRefNet_deform.mlpackage */; };
+		A1000201 /* DeformConv2DLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000202 /* DeformConv2DLayer.swift */; };
+		A1000401 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000402 /* Platform.swift */; };
+		A1000501 /* sample.png in Resources */ = {isa = PBXBuildFile; fileRef = A1000502 /* sample.png */; };
+		A1000601 /* tiny_ane.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000602 /* tiny_ane.mlpackage */; };
+		A1000611 /* tiny_full.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000612 /* tiny_full.mlpackage */; };
+		A1000621 /* tiny_conv.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000622 /* tiny_conv.mlpackage */; };
+		A1000631 /* tiny_sdpa.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000632 /* tiny_sdpa.mlpackage */; };
+		A1000641 /* tiny_nomul.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000642 /* tiny_nomul.mlpackage */; };
+		A1000651 /* tiny_nosoft.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000652 /* tiny_nosoft.mlpackage */; };
+		A1000661 /* tiny_softclamp.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000662 /* tiny_softclamp.mlpackage */; };
+		A1000671 /* tiny_softstable.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000672 /* tiny_softstable.mlpackage */; };
+		A1000681 /* tiny_qknorm.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000682 /* tiny_qknorm.mlpackage */; };
+		A1000691 /* tiny_sigattn.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000692 /* tiny_sigattn.mlpackage */; };
+		A1000701 /* tiny_l2norm.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000702 /* tiny_l2norm.mlpackage */; };
+		A1000711 /* tiny_full_smallN.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000712 /* tiny_full_smallN.mlpackage */; };
+		A1000721 /* tiny_sigattn_smallN.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000722 /* tiny_sigattn_smallN.mlpackage */; };
+		A1000731 /* tiny_windowed.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000732 /* tiny_windowed.mlpackage */; };
+		A1000741 /* tiny_resample.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A1000742 /* tiny_resample.mlpackage */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A1000002 /* BiRefNetDemoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiRefNetDemoApp.swift; sourceTree = "<group>"; };
 		A1000004 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1000006 /* BiRefNetProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiRefNetProcessor.swift; sourceTree = "<group>"; };
-		A1000008 /* BiRefNet_deform.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = BiRefNet_deform.mlpackage; path = ../../BiRefNet_deform.mlpackage; sourceTree = "<group>"; };
+		A1000008 /* BiRefNet_deform.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = BiRefNet_deform.mlpackage; path = ../../BiRefNet_1024_fp16.mlpackage; sourceTree = "<group>"; };
 		A1000010 /* BiRefNetDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BiRefNetDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000202 /* DeformConv2DLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeformConv2DLayer.swift; path = ../../Sources/DeformConv2DLayer.swift; sourceTree = "<group>"; };
+		A1000402 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
+		A1000502 /* sample.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = sample.png; sourceTree = "<group>"; };
+		A1000602 /* tiny_ane.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_ane.mlpackage; path = ../../tiny_ane.mlpackage; sourceTree = "<group>"; };
+		A1000612 /* tiny_full.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_full.mlpackage; path = ../../tiny_full.mlpackage; sourceTree = "<group>"; };
+		A1000622 /* tiny_conv.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_conv.mlpackage; path = ../../tiny_conv.mlpackage; sourceTree = "<group>"; };
+		A1000632 /* tiny_sdpa.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_sdpa.mlpackage; path = ../../tiny_sdpa.mlpackage; sourceTree = "<group>"; };
+		A1000642 /* tiny_nomul.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_nomul.mlpackage; path = ../../tiny_nomul.mlpackage; sourceTree = "<group>"; };
+		A1000652 /* tiny_nosoft.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_nosoft.mlpackage; path = ../../tiny_nosoft.mlpackage; sourceTree = "<group>"; };
+		A1000662 /* tiny_softclamp.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_softclamp.mlpackage; path = ../../tiny_softclamp.mlpackage; sourceTree = "<group>"; };
+		A1000672 /* tiny_softstable.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_softstable.mlpackage; path = ../../tiny_softstable.mlpackage; sourceTree = "<group>"; };
+		A1000682 /* tiny_qknorm.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_qknorm.mlpackage; path = ../../tiny_qknorm.mlpackage; sourceTree = "<group>"; };
+		A1000692 /* tiny_sigattn.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_sigattn.mlpackage; path = ../../tiny_sigattn.mlpackage; sourceTree = "<group>"; };
+		A1000702 /* tiny_l2norm.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_l2norm.mlpackage; path = ../../tiny_l2norm.mlpackage; sourceTree = "<group>"; };
+		A1000712 /* tiny_full_smallN.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_full_smallN.mlpackage; path = ../../tiny_full_smallN.mlpackage; sourceTree = "<group>"; };
+		A1000722 /* tiny_sigattn_smallN.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_sigattn_smallN.mlpackage; path = ../../tiny_sigattn_smallN.mlpackage; sourceTree = "<group>"; };
+		A1000732 /* tiny_windowed.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_windowed.mlpackage; path = ../../tiny_windowed.mlpackage; sourceTree = "<group>"; };
+		A1000742 /* tiny_resample.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; name = tiny_resample.mlpackage; path = ../../tiny_resample.mlpackage; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,7 +82,25 @@
 				A1000002 /* BiRefNetDemoApp.swift */,
 				A1000004 /* ContentView.swift */,
 				A1000006 /* BiRefNetProcessor.swift */,
+				A1000202 /* DeformConv2DLayer.swift */,
+				A1000402 /* Platform.swift */,
 				A1000008 /* BiRefNet_deform.mlpackage */,
+				A1000502 /* sample.png */,
+				A1000602 /* tiny_ane.mlpackage */,
+				A1000612 /* tiny_full.mlpackage */,
+				A1000622 /* tiny_conv.mlpackage */,
+				A1000632 /* tiny_sdpa.mlpackage */,
+				A1000642 /* tiny_nomul.mlpackage */,
+				A1000652 /* tiny_nosoft.mlpackage */,
+				A1000662 /* tiny_softclamp.mlpackage */,
+				A1000672 /* tiny_softstable.mlpackage */,
+				A1000682 /* tiny_qknorm.mlpackage */,
+				A1000692 /* tiny_sigattn.mlpackage */,
+				A1000702 /* tiny_l2norm.mlpackage */,
+				A1000712 /* tiny_full_smallN.mlpackage */,
+				A1000722 /* tiny_sigattn_smallN.mlpackage */,
+				A1000732 /* tiny_windowed.mlpackage */,
+				A1000742 /* tiny_resample.mlpackage */,
 			);
 			path = BiRefNetDemo;
 			sourceTree = "<group>";
@@ -118,6 +172,22 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000007 /* BiRefNet_deform.mlpackage in Resources */,
+				A1000501 /* sample.png in Resources */,
+				A1000601 /* tiny_ane.mlpackage in Resources */,
+				A1000611 /* tiny_full.mlpackage in Resources */,
+				A1000621 /* tiny_conv.mlpackage in Resources */,
+				A1000631 /* tiny_sdpa.mlpackage in Resources */,
+				A1000641 /* tiny_nomul.mlpackage in Resources */,
+				A1000651 /* tiny_nosoft.mlpackage in Resources */,
+				A1000661 /* tiny_softclamp.mlpackage in Resources */,
+				A1000671 /* tiny_softstable.mlpackage in Resources */,
+				A1000681 /* tiny_qknorm.mlpackage in Resources */,
+				A1000691 /* tiny_sigattn.mlpackage in Resources */,
+				A1000701 /* tiny_l2norm.mlpackage in Resources */,
+				A1000711 /* tiny_full_smallN.mlpackage in Resources */,
+				A1000721 /* tiny_sigattn_smallN.mlpackage in Resources */,
+				A1000731 /* tiny_windowed.mlpackage in Resources */,
+				A1000741 /* tiny_resample.mlpackage in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -131,6 +201,8 @@
 				A1000001 /* BiRefNetDemoApp.swift in Sources */,
 				A1000003 /* ContentView.swift in Sources */,
 				A1000005 /* BiRefNetProcessor.swift in Sources */,
+				A1000201 /* DeformConv2DLayer.swift in Sources */,
+				A1000401 /* Platform.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -191,10 +263,12 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				SDKROOT = macosx;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -248,9 +322,11 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				SDKROOT = macosx;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -262,6 +338,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9J6G5UX8B6;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -269,12 +346,21 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick an image to run BiRefNet on.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the resulting mask back to your library.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
+					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.demo.BiRefNetDemo;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -288,6 +374,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 9J6G5UX8B6;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -295,12 +382,21 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pick an image to run BiRefNet on.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save the resulting mask back to your library.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
+					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.demo.BiRefNetDemo;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
